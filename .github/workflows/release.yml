@@ -1,0 +1,41 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - id: release
+        uses: zero-release/zero-release@eb538498f8d12a473ceadd49aa3ea47be4ca63dc # v1.3.1
+        with:
+          branches: main
+          plugins: release-notes,changelog,package-json,git-commit,github-release
+      # People use the action as @v1, so the tag follows the latest v1.x.y
+      - name: Update the major version tag
+        if: steps.release.outputs.released == 'true'
+        env:
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          major="${RELEASE_TAG%%.*}"
+          git tag -f "$major" "${RELEASE_TAG}^{commit}"
+          git push -f origin "refs/tags/$major"
